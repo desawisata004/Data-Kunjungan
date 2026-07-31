@@ -98,6 +98,26 @@
         /* Info Box */
         .info-box { background: #f0f9ff; border-left: 4px solid var(--accent); padding: 15px; border-radius: 15px; margin-bottom: 20px; }
         .info-box p { font-size: 0.8rem; color: #475569; font-weight: 600; }
+
+        /* Daily Activity Styles */
+        .daily-activity-card { 
+            background: white; 
+            padding: 20px; 
+            border-radius: 25px; 
+            margin-bottom: 20px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.02);
+        }
+        .activity-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 0;
+            border-bottom: 1px solid #f1f5f9;
+        }
+        .activity-item:last-child { border-bottom: none; }
+        .activity-date { font-weight: 700; color: var(--dark); }
+        .activity-desc { color: #64748b; font-size: 0.85rem; }
+        .activity-time { font-size: 0.7rem; color: #94a3b8; }
     </style>
 </head>
 <body>
@@ -169,6 +189,11 @@
                     </select>
                 </div>
 
+                <!-- Filter Nama Desa -->
+                <div style="background: white; padding: 15px; border-radius: 20px; margin-bottom: 20px;">
+                    <input type="text" id="villageFilter" placeholder="Cari Nama Desa..." oninput="runFilter()" style="margin:0; padding:12px; font-size:0.9rem;">
+                </div>
+
                 <div class="chart-box">
                     <canvas id="mainChart" height="200"></canvas>
                 </div>
@@ -190,6 +215,17 @@
                         </thead>
                         <tbody id="tbody"></tbody>
                     </table>
+                </div>
+
+                <!-- Daily Activities Section -->
+                <div class="daily-activity-card" style="margin-top:25px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
+                        <h3 style="font-size:1rem;"><i class="fas fa-calendar-day" style="color:var(--primary); margin-right:10px;"></i>Aktivitas Harian</h3>
+                        <span class="badge" style="background:var(--accent);">Publik</span>
+                    </div>
+                    <div id="dailyActivitiesList">
+                        <p style="color:#94a3b8; font-size:0.9rem; text-align:center; padding:20px 0;">Belum ada aktivitas hari ini</p>
+                    </div>
                 </div>
 
                 <div id="adminView" class="hidden"></div>
@@ -276,6 +312,20 @@
                     <h3 style="margin-bottom: 10px; color: #64748b;">Pilih Bulan dan Tahun</h3>
                     <p style="font-size: 0.9rem;">Pilih bulan dan tahun di atas untuk mulai input data.</p>
                 </div>
+
+                <!-- Admin Daily Activity Input -->
+                <div style="background: white; padding: 25px; border-radius: 30px; margin-top: 25px;">
+                    <h3 style="margin-bottom: 15px; font-size:1rem;">
+                        <i class="fas fa-pen" style="color:var(--primary); margin-right:10px;"></i>
+                        Tambah Aktivitas Harian
+                    </h3>
+                    <div style="display: grid; gap: 10px;">
+                        <input type="text" id="activityDesc" placeholder="Deskripsi aktivitas..." style="margin:0;">
+                        <button onclick="addDailyActivity()" class="btn-main" style="background:var(--accent);">
+                            <i class="fas fa-plus-circle"></i> TAMBAHKAN AKTIVITAS
+                        </button>
+                    </div>
+                </div>
             </div>
 
             <div id="tab-set" class="tab-pane">
@@ -314,9 +364,10 @@
         let chart = null;
         let adminPass = localStorage.getItem('sip_pass_v13') || 'admin123';
         const months = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
-        let destinations = []; // Data lokasi
+        let destinations = [];
         let currentMonth = '';
         let currentYear = '';
+        let dailyActivities = [];
 
         function auth(mode) {
             const u = document.getElementById('userIn').value;
@@ -340,44 +391,49 @@
             const currentYear = now.getFullYear();
             const currentMonth = now.getMonth() + 1;
             
-            // Set default values for filters
             document.getElementById('monthFilter').value = currentMonth.toString();
             document.getElementById('yearFilter').value = currentYear.toString();
-            
-            // Set default values for input
             document.getElementById('inputMonth').value = currentMonth.toString();
             document.getElementById('inputYear').value = currentYear.toString();
             
             fetchData();
+            loadDailyActivities();
         }
 
         async function fetchData() {
             showLoad(true);
-            const { data: d } = await sb.from('destinations').select('*').order('name');
-            const { data: l } = await sb.from('visitor_logs').select('*, destinations(name)').order('created_at', {ascending: false});
-            dbData = l || [];
-            destinations = d || [];
-            
-            const f = document.getElementById('mainFilter');
-            const ml = document.getElementById('masterList');
-            f.innerHTML = '<option value="all">Semua Lokasi</option>';
-            ml.innerHTML = '';
+            try {
+                const { data: d, error: destError } = await sb.from('destinations').select('*').order('name');
+                if (destError) throw destError;
+                
+                const { data: l, error: logError } = await sb.from('visitor_logs').select('*, destinations(name)').order('created_at', {ascending: false});
+                if (logError) throw logError;
+                
+                dbData = l || [];
+                destinations = d || [];
+                
+                const f = document.getElementById('mainFilter');
+                const ml = document.getElementById('masterList');
+                f.innerHTML = '<option value="all">Semua Lokasi</option>';
+                ml.innerHTML = '';
 
-            destinations.forEach(item => {
-                f.innerHTML += `<option value="${item.id}">${item.name}</option>`;
-                ml.innerHTML += `<div style="display:flex; justify-content:space-between; padding:15px 0; border-bottom:1px solid #f1f5f9; align-items:center;">
-                    <b style="font-size:0.9rem;">${item.name}</b>
-                    <button onclick="delDest(${item.id})" style="background:#fff1f2; color:var(--secondary); border:none; padding:8px 12px; border-radius:12px;"><i class="fas fa-trash"></i></button>
-                </div>`;
-            });
-            
-            runFilter();
-            
-            // Load input table if we're on the input tab
-            if(document.getElementById('tab-add').classList.contains('tab-active')) {
-                loadInputTable();
+                destinations.forEach(item => {
+                    f.innerHTML += `<option value="${item.id}">${item.name}</option>`;
+                    ml.innerHTML += `<div style="display:flex; justify-content:space-between; padding:15px 0; border-bottom:1px solid #f1f5f9; align-items:center;">
+                        <b style="font-size:0.9rem;">${item.name}</b>
+                        <button onclick="delDest(${item.id})" style="background:#fff1f2; color:var(--secondary); border:none; padding:8px 12px; border-radius:12px;"><i class="fas fa-trash"></i></button>
+                    </div>`;
+                });
+                
+                runFilter();
+                
+                if(document.getElementById('tab-add').classList.contains('tab-active')) {
+                    loadInputTable();
+                }
+            } catch (error) {
+                console.error('Error fetching data:', error);
+                alert('Terjadi kesalahan saat mengambil data. Silakan refresh halaman.');
             }
-            
             showLoad(false);
         }
 
@@ -385,22 +441,28 @@
             const loc = document.getElementById('mainFilter').value;
             const month = document.getElementById('monthFilter').value;
             const year = document.getElementById('yearFilter').value;
+            const village = document.getElementById('villageFilter').value.toLowerCase().trim();
             
             let filtered = dbData;
             
-            // Filter lokasi
             if(loc !== 'all') {
                 filtered = filtered.filter(x => x.destination_id == loc);
             }
             
-            // Filter bulan
             if(month !== 'all') {
                 filtered = filtered.filter(x => x.month == month);
             }
             
-            // Filter tahun
             if(year !== 'all') {
                 filtered = filtered.filter(x => x.year == year);
+            }
+            
+            // Filter by village name
+            if(village) {
+                filtered = filtered.filter(x => 
+                    x.destinations?.name?.toLowerCase().includes(village) || 
+                    false
+                );
             }
             
             let total = 0;
@@ -409,13 +471,13 @@
             tb.innerHTML = ''; av.innerHTML = '';
 
             filtered.forEach(i => {
-                const totalItem = i.natural_count + i.manmade_count;
+                const totalItem = (i.natural_count || 0) + (i.manmade_count || 0);
                 total += totalItem;
                 tb.innerHTML += `<tr>
                     <td style="color:#64748b">${months[i.month-1]?.substr(0,3) || 'N/A'} ${i.year}</td>
                     <td>${i.destinations?.name || 'Tidak diketahui'}</td>
-                    <td>${i.natural_count}</td>
-                    <td>${i.manmade_count}</td>
+                    <td>${i.natural_count || 0}</td>
+                    <td>${i.manmade_count || 0}</td>
                     <td style="color:var(--primary)">${totalItem}</td>
                 </tr>`;
                 av.innerHTML += `<div class="admin-card">
@@ -426,14 +488,14 @@
             
             document.getElementById('totalVisit').innerText = total.toLocaleString();
             
-            // Update filter tag
             const locText = document.getElementById('mainFilter').options[document.getElementById('mainFilter').selectedIndex].text;
             const monthText = document.getElementById('monthFilter').options[document.getElementById('monthFilter').selectedIndex].text;
             const yearText = document.getElementById('yearFilter').options[document.getElementById('yearFilter').selectedIndex].text;
             
             let filterText = '';
-            if(loc !== 'all' || month !== 'all' || year !== 'all') {
+            if(loc !== 'all' || month !== 'all' || year !== 'all' || village) {
                 filterText = `${loc !== 'all' ? locText + ' • ' : ''}${month !== 'all' ? monthText + ' • ' : ''}${year !== 'all' ? yearText : ''}`;
+                if(village) filterText += ` • ${village}`;
                 filterText = filterText.endsWith(' • ') ? filterText.slice(0, -3) : filterText;
             } else {
                 filterText = 'Semua Data';
@@ -472,7 +534,7 @@
                         total: 0
                     };
                 }
-                groupedData[key].total += (item.natural_count + item.manmade_count);
+                groupedData[key].total += (item.natural_count || 0) + (item.manmade_count || 0);
             });
             
             const sortedKeys = Object.keys(groupedData).sort();
@@ -525,6 +587,7 @@
             
             if(id === 'tab-home') {
                 runFilter();
+                loadDailyActivities();
             } else if(id === 'tab-add') {
                 loadInputTable();
             }
@@ -551,12 +614,10 @@
             
             let totalWisatawan = 0;
             
-            // Check existing data for this period
             const existingData = dbData.filter(item => 
                 item.month == currentMonth && item.year == currentYear
             );
             
-            // Update status badge
             const dataStatus = document.getElementById('dataStatus');
             if(existingData.length > 0) {
                 dataStatus.innerText = 'Data Tersedia';
@@ -566,9 +627,7 @@
                 dataStatus.style.background = '#10b981';
             }
             
-            // Create input rows for each destination
             destinations.forEach(destination => {
-                // Find existing data for this destination
                 const existing = existingData.find(item => 
                     item.destination_id === destination.id
                 );
@@ -659,7 +718,6 @@
                     const mancaValue = parseInt(mancaInput.value) || 0;
                     const nusaValue = parseInt(nusaInput.value) || 0;
                     
-                    // Only save if there's at least some data
                     if(mancaValue > 0 || nusaValue > 0) {
                         dataToSave.push({
                             destination_id: destination.id,
@@ -679,22 +737,18 @@
             }
             
             try {
-                // Delete existing data for this period first
                 await sb.from('visitor_logs')
                     .delete()
                     .eq('month', currentMonth)
                     .eq('year', currentYear);
                 
-                // Insert new data
                 const { error } = await sb.from('visitor_logs').insert(dataToSave);
                 if(error) throw error;
                 
                 alert(`Data untuk ${monthName} ${currentYear} berhasil disimpan!`);
                 
-                // Refresh data
                 await fetchData();
                 
-                // Update status
                 document.getElementById('dataStatus').innerText = 'Data Tersedia';
                 document.getElementById('dataStatus').style.background = '#fbbf24';
                 
@@ -703,6 +757,98 @@
                 alert('Terjadi kesalahan saat menyimpan data.');
             }
             
+            showLoad(false);
+        }
+
+        // Daily Activities Functions
+        async function loadDailyActivities() {
+            try {
+                const { data, error } = await sb.from('daily_activities')
+                    .select('*')
+                    .order('created_at', { ascending: false })
+                    .limit(10);
+                
+                if (error) throw error;
+                dailyActivities = data || [];
+                renderDailyActivities();
+            } catch (error) {
+                console.error('Error loading daily activities:', error);
+            }
+        }
+
+        function renderDailyActivities() {
+            const container = document.getElementById('dailyActivitiesList');
+            
+            if (dailyActivities.length === 0) {
+                container.innerHTML = `<p style="color:#94a3b8; font-size:0.9rem; text-align:center; padding:20px 0;">Belum ada aktivitas hari ini</p>`;
+                return;
+            }
+            
+            container.innerHTML = dailyActivities.map(activity => `
+                <div class="activity-item">
+                    <div>
+                        <div class="activity-date">${new Date(activity.created_at).toLocaleDateString('id-ID', { 
+                            weekday: 'long', 
+                            day: 'numeric', 
+                            month: 'long', 
+                            year: 'numeric' 
+                        })}</div>
+                        <div class="activity-desc">${activity.description || 'Tidak ada deskripsi'}</div>
+                    </div>
+                    <div style="text-align:right;">
+                        <div class="activity-time">${new Date(activity.created_at).toLocaleTimeString('id-ID', { 
+                            hour: '2-digit', 
+                            minute: '2-digit' 
+                        })}</div>
+                        ${isAdmin ? `<button onclick="deleteActivity(${activity.id})" style="background:#fee2e2; border:none; padding:4px 8px; border-radius:8px; color:#dc2626; font-size:0.7rem; cursor:pointer; margin-top:5px;"><i class="fas fa-trash"></i></button>` : ''}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        async function addDailyActivity() {
+            if (!isAdmin) {
+                alert('Hanya admin yang dapat menambahkan aktivitas!');
+                return;
+            }
+            
+            const desc = document.getElementById('activityDesc').value.trim();
+            if (!desc) {
+                alert('Masukkan deskripsi aktivitas!');
+                return;
+            }
+            
+            showLoad(true);
+            try {
+                const { error } = await sb.from('daily_activities').insert({
+                    description: desc,
+                    created_at: new Date().toISOString()
+                });
+                
+                if (error) throw error;
+                
+                document.getElementById('activityDesc').value = '';
+                await loadDailyActivities();
+                alert('Aktivitas berhasil ditambahkan!');
+            } catch (error) {
+                console.error('Error adding activity:', error);
+                alert('Terjadi kesalahan saat menambahkan aktivitas.');
+            }
+            showLoad(false);
+        }
+
+        async function deleteActivity(id) {
+            if (!confirm('Hapus aktivitas ini?')) return;
+            
+            showLoad(true);
+            try {
+                const { error } = await sb.from('daily_activities').delete().eq('id', id);
+                if (error) throw error;
+                await loadDailyActivities();
+            } catch (error) {
+                console.error('Error deleting activity:', error);
+                alert('Terjadi kesalahan saat menghapus aktivitas.');
+            }
             showLoad(false);
         }
 
@@ -769,13 +915,11 @@
             document.getElementById('loader').style.display = s ? 'block' : 'none'; 
         }
 
-        // Auto-load input table when tab is opened
         document.addEventListener('DOMContentLoaded', function() {
             const inputMonth = document.getElementById('inputMonth');
             const inputYear = document.getElementById('inputYear');
             const now = new Date();
             
-            // Set default to current month and year
             inputMonth.value = (now.getMonth() + 1).toString();
             inputYear.value = now.getFullYear().toString();
         });
