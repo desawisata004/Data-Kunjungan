@@ -47,8 +47,14 @@
         th { background: #f1f5f9; padding: 15px 10px; text-align: left; font-size: 0.65rem; color: #475569; border-bottom: 2px solid #e2e8f0; white-space: normal; line-height: 1.2; }
         td { padding: 15px 10px; border-bottom: 1px solid #f8fafc; font-size: 0.8rem; font-weight: 700; }
 
-        /* Input Table Style */
-        .input-table-container { background: white; border-radius: 25px; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.03); margin-bottom: 20px; }
+        /* Input Table Style - HIDDEN FOR PUBLIC */
+        .input-table-container { 
+            background: white; 
+            border-radius: 25px; 
+            overflow: hidden; 
+            box-shadow: 0 10px 30px rgba(0,0,0,0.03); 
+            margin-bottom: 20px; 
+        }
         .input-table { width: 100%; border-collapse: collapse; }
         .input-table th { background: var(--primary); color: white; font-weight: 700; text-transform: uppercase; font-size: 0.7rem; }
         .input-table td { border-bottom: 1px solid #f1f5f9; }
@@ -56,7 +62,7 @@
         .input-table input:focus { border-color: var(--primary); outline: none; }
         .input-table .lokasi-cell { font-weight: 800; color: var(--dark); background: #f8fafc; border-radius: 10px; padding: 12px; }
         
-        /* Filter Input Section */
+        /* Filter Input Section - HIDDEN FOR PUBLIC */
         .input-filter-section { 
             background: white; 
             padding: 25px; 
@@ -83,6 +89,8 @@
         .hidden { display: none !important; }
         .admin-only { display: none !important; }
         .admin-only.show { display: flex !important; }
+        .admin-only-block { display: none !important; }
+        .admin-only-block.show { display: block !important; }
         .tab-pane { display: none; }
         .tab-active { display: block; }
         #loader { position: fixed; top: 0; left: 0; width: 100%; height: 5px; background: var(--accent); z-index: 11000; display: none; }
@@ -96,7 +104,7 @@
         /* Badge */
         .badge { background: #10b981; color: white; padding: 4px 10px; border-radius: 20px; font-size: 0.7rem; font-weight: 800; }
         
-        /* Info Box */
+        /* Info Box - HIDDEN FOR PUBLIC */
         .info-box { background: #f0f9ff; border-left: 4px solid var(--accent); padding: 15px; border-radius: 15px; margin-bottom: 20px; }
         .info-box p { font-size: 0.8rem; color: #475569; font-weight: 600; }
 
@@ -171,7 +179,7 @@
             50% { opacity: 0.3; }
         }
 
-        /* Missing Data Alert */
+        /* Missing Data Alert - HIDDEN FOR PUBLIC */
         .missing-data-alert {
             background: #fef3c7;
             border-left: 4px solid #f59e0b;
@@ -214,15 +222,53 @@
             background: #fee2e2;
         }
 
-        /* Public View Restriction */
-        .public-restricted {
-            opacity: 0.6;
-            pointer-events: none;
-            cursor: not-allowed;
+        /* Public View Restriction - READ ONLY */
+        .public-view-only {
+            background: #f8fafc;
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 20px;
+            text-align: center;
+            border: 2px dashed #e2e8f0;
         }
-        .public-restricted::after {
-            content: " 🔒";
-            font-size: 0.7rem;
+        .public-view-only i {
+            font-size: 2rem;
+            color: #94a3b8;
+            margin-bottom: 10px;
+        }
+        .public-view-only h4 {
+            color: #64748b;
+            margin-bottom: 5px;
+        }
+        .public-view-only p {
+            color: #94a3b8;
+            font-size: 0.85rem;
+        }
+
+        /* Stats Cards for Public */
+        .public-stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        .public-stat-card {
+            background: white;
+            padding: 15px;
+            border-radius: 20px;
+            text-align: center;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.02);
+        }
+        .public-stat-card .number {
+            font-size: 1.5rem;
+            font-weight: 800;
+            color: var(--primary);
+        }
+        .public-stat-card .label {
+            font-size: 0.6rem;
+            color: #94a3b8;
+            font-weight: 700;
+            text-transform: uppercase;
         }
     </style>
 </head>
@@ -300,8 +346,8 @@
 
         <div class="content">
             
-            <!-- Missing Data Alert -->
-            <div class="missing-data-alert" id="missingDataAlert">
+            <!-- Missing Data Alert - ONLY FOR ADMIN -->
+            <div class="missing-data-alert admin-only-block" id="missingDataAlert">
                 <h4><i class="fas fa-exclamation-triangle"></i> Data Bulanan Belum Diisi!</h4>
                 <p id="missingDataMessage">Beberapa bulan belum memiliki data kunjungan. Klik tab Input untuk mengisi data.</p>
                 <button onclick="switchTab('tab-add', document.querySelector('.nav-btn:nth-child(2)'))" 
@@ -347,11 +393,27 @@
                     <canvas id="mainChart" height="200"></canvas>
                 </div>
 
+                <!-- Public Stats Summary -->
+                <div class="public-stats-grid" id="publicStats">
+                    <div class="public-stat-card">
+                        <div class="number" id="statTotal">0</div>
+                        <div class="label">Total Kunjungan</div>
+                    </div>
+                    <div class="public-stat-card">
+                        <div class="number" id="statManca">0</div>
+                        <div class="label">Mancanegara</div>
+                    </div>
+                    <div class="public-stat-card">
+                        <div class="number" id="statNusa">0</div>
+                        <div class="label">Nusantara</div>
+                    </div>
+                </div>
+
                 <button id="btnPdf" class="btn-main" onclick="downloadPDF()" style="background:var(--dark); margin-bottom: 25px;">
                     <i class="fas fa-file-download"></i> CETAK LAPORAN PDF
                 </button>
 
-                <div id="publicView" class="table-container">
+                <div class="table-container">
                     <table id="reportTable">
                         <thead>
                             <tr>
@@ -381,7 +443,8 @@
                 <div id="adminView" class="hidden"></div>
             </div>
 
-            <div id="tab-add" class="tab-pane">
+            <!-- TAB INPUT - ONLY FOR ADMIN -->
+            <div id="tab-add" class="tab-pane admin-only-block">
                 <div class="info-box">
                     <p><i class="fas fa-info-circle" style="color: var(--accent); margin-right: 8px;"></i> 
                     Pilih bulan dan tahun, kemudian isi jumlah wisatawan untuk setiap lokasi.</p>
@@ -418,8 +481,8 @@
                     </div>
                 </div>
 
-                <!-- Quick Fill Missing Months -->
-                <div style="background: white; padding: 15px; border-radius: 20px; margin-bottom: 20px;">
+                <!-- Quick Fill Missing Months - ONLY ADMIN -->
+                <div style="background: white; padding: 15px; border-radius: 20px; margin-bottom: 20px;" class="admin-only-block">
                     <h4 style="font-size:0.9rem; margin-bottom:10px;">
                         <i class="fas fa-rocket" style="color:var(--primary);"></i> Isi Data yang Hilang
                     </h4>
@@ -491,7 +554,8 @@
                 </div>
             </div>
 
-            <div id="tab-set" class="tab-pane">
+            <!-- TAB SETTINGS - ONLY FOR ADMIN -->
+            <div id="tab-set" class="tab-pane admin-only-block">
                 <div style="background: white; padding: 35px; border-radius: 40px; margin-bottom: 20px;">
                     <h3 style="margin-bottom: 20px;">Keamanan Admin</h3>
                     <input type="password" id="oldP" placeholder="Password Lama">
@@ -523,7 +587,7 @@
         const sb = supabase.createClient(SB_URL, SB_KEY);
 
         let isAdmin = false;
-        let selectedRole = 'public'; // 'admin' or 'public'
+        let selectedRole = 'public';
         let dbData = [];
         let chart = null;
         let adminPass = localStorage.getItem('sip_pass_v13') || 'admin123';
@@ -549,7 +613,6 @@
             const publicLoginBtn = document.getElementById('publicLoginBtn');
             const loginHint = document.getElementById('loginHint');
             
-            // Reset styles
             adminBtn.style.borderColor = '#e2e8f0';
             adminBtn.style.background = 'white';
             publicBtn.style.borderColor = '#e2e8f0';
@@ -596,11 +659,22 @@
         function applyRoleUI(role) {
             const isAdminMode = (role === 'admin');
             
-            // Show/hide admin elements
+            // Show/hide admin elements (flex items)
             document.querySelectorAll('.admin-only').forEach(el => {
                 if (isAdminMode) {
                     el.classList.add('show');
                     el.style.display = 'flex';
+                } else {
+                    el.classList.remove('show');
+                    el.style.display = 'none';
+                }
+            });
+            
+            // Show/hide admin elements (block items)
+            document.querySelectorAll('.admin-only-block').forEach(el => {
+                if (isAdminMode) {
+                    el.classList.add('show');
+                    el.style.display = 'block';
                 } else {
                     el.classList.remove('show');
                     el.style.display = 'none';
@@ -625,19 +699,11 @@
                 badge.textContent = 'PUBLIK';
             }
             
-            // Show/hide PDF button
-            document.getElementById('btnPdf').style.display = isAdminMode ? 'none' : 'block';
+            // Show/hide PDF button - always visible for both
+            document.getElementById('btnPdf').style.display = 'block';
             
-            // Show/hide public view
-            document.getElementById('publicView').style.display = isAdminMode ? 'none' : 'block';
-            
-            // Show/hide admin view
-            const adminView = document.getElementById('adminView');
-            if (isAdminMode) {
-                adminView.classList.remove('hidden');
-            } else {
-                adminView.classList.add('hidden');
-            }
+            // Show/hide public stats
+            document.getElementById('publicStats').style.display = 'grid';
         }
 
         function logout() {
@@ -647,9 +713,11 @@
                 document.getElementById('loginScreen').style.display = 'flex';
                 setLoginRole('public');
                 
-                // Reset login fields
                 document.getElementById('userIn').value = '';
                 document.getElementById('passIn').value = '';
+                
+                // Reset UI
+                applyRoleUI('public');
             }
         }
 
@@ -766,7 +834,7 @@
         }
 
         // ============================================
-        // MISSING DATA DETECTION & QUICK FILL
+        // MISSING DATA DETECTION - ONLY FOR ADMIN
         // ============================================
 
         function detectMissingMonths() {
@@ -792,6 +860,8 @@
         }
 
         function renderMissingMonths() {
+            if (!isAdmin) return;
+            
             const container = document.getElementById('missingMonthsContainer');
             const missing = detectMissingMonths();
             
@@ -825,6 +895,8 @@
         }
 
         function quickFillMonth(year, month) {
+            if (!isAdmin) return;
+            
             document.getElementById('inputMonth').value = month;
             document.getElementById('inputYear').value = year;
             
@@ -846,8 +918,10 @@
             
             document.getElementById('monthFilter').value = currentMonth.toString();
             document.getElementById('yearFilter').value = currentYear.toString();
-            document.getElementById('inputMonth').value = currentMonth.toString();
-            document.getElementById('inputYear').value = currentYear.toString();
+            if (isAdmin) {
+                document.getElementById('inputMonth').value = currentMonth.toString();
+                document.getElementById('inputYear').value = currentYear.toString();
+            }
             
             startKeepAlive();
             fetchData();
@@ -873,17 +947,24 @@
 
                 destinations.forEach(item => {
                     f.innerHTML += `<option value="${item.id}">${item.name}</option>`;
-                    ml.innerHTML += `<div style="display:flex; justify-content:space-between; padding:15px 0; border-bottom:1px solid #f1f5f9; align-items:center;">
-                        <b style="font-size:0.9rem;">${item.name}</b>
-                        ${isAdmin ? `<button onclick="delDest(${item.id})" style="background:#fff1f2; color:var(--secondary); border:none; padding:8px 12px; border-radius:12px;"><i class="fas fa-trash"></i></button>` : ''}
-                    </div>`;
+                    if (isAdmin) {
+                        ml.innerHTML += `<div style="display:flex; justify-content:space-between; padding:15px 0; border-bottom:1px solid #f1f5f9; align-items:center;">
+                            <b style="font-size:0.9rem;">${item.name}</b>
+                            <button onclick="delDest(${item.id})" style="background:#fff1f2; color:var(--secondary); border:none; padding:8px 12px; border-radius:12px;"><i class="fas fa-trash"></i></button>
+                        </div>`;
+                    } else {
+                        ml.innerHTML += `<div style="padding:15px 0; border-bottom:1px solid #f1f5f9;">
+                            <b style="font-size:0.9rem;">${item.name}</b>
+                        </div>`;
+                    }
                 });
                 
                 runFilter();
-                renderMissingMonths();
-                
-                if(document.getElementById('tab-add').classList.contains('tab-active')) {
-                    loadInputTable();
+                if (isAdmin) {
+                    renderMissingMonths();
+                    if(document.getElementById('tab-add').classList.contains('tab-active')) {
+                        loadInputTable();
+                    }
                 }
             } catch (error) {
                 console.error('Error fetching data:', error);
@@ -927,13 +1008,19 @@
             }
             
             let total = 0;
+            let totalManca = 0;
+            let totalNusa = 0;
             const tb = document.getElementById('tbody');
             const av = document.getElementById('adminView');
             tb.innerHTML = ''; av.innerHTML = '';
 
             filtered.forEach(i => {
-                const totalItem = (i.natural_count || 0) + (i.manmade_count || 0);
+                const manca = i.natural_count || 0;
+                const nusa = i.manmade_count || 0;
+                const totalItem = manca + nusa;
                 total += totalItem;
+                totalManca += manca;
+                totalNusa += nusa;
                 
                 let actionCell = '';
                 if (isAdmin) {
@@ -943,8 +1030,8 @@
                 tb.innerHTML += `<tr>
                     <td style="color:#64748b">${months[i.month-1]?.substr(0,3) || 'N/A'} ${i.year}</td>
                     <td>${i.destinations?.name || 'Tidak diketahui'}</td>
-                    <td>${i.natural_count || 0}</td>
-                    <td>${i.manmade_count || 0}</td>
+                    <td>${manca}</td>
+                    <td>${nusa}</td>
                     <td style="color:var(--primary)">${totalItem}</td>
                     ${actionCell}
                 </tr>`;
@@ -958,6 +1045,11 @@
             });
             
             document.getElementById('totalVisit').innerText = total.toLocaleString();
+            
+            // Update public stats
+            document.getElementById('statTotal').innerText = total.toLocaleString();
+            document.getElementById('statManca').innerText = totalManca.toLocaleString();
+            document.getElementById('statNusa').innerText = totalNusa.toLocaleString();
             
             const locText = document.getElementById('mainFilter').options[document.getElementById('mainFilter').selectedIndex].text;
             const monthText = document.getElementById('monthFilter').options[document.getElementById('monthFilter').selectedIndex].text;
@@ -1059,13 +1151,15 @@
             if(id === 'tab-home') {
                 runFilter();
                 loadDailyActivities();
-            } else if(id === 'tab-add') {
+            } else if(id === 'tab-add' && isAdmin) {
                 loadInputTable();
                 renderMissingMonths();
             }
         }
 
         function loadInputTable() {
+            if (!isAdmin) return;
+            
             currentMonth = document.getElementById('inputMonth').value;
             currentYear = document.getElementById('inputYear').value;
             
@@ -1155,6 +1249,7 @@
         }
 
         function resetInputs() {
+            if (!isAdmin) return;
             if(confirm('Reset semua input ke nilai 0?')) {
                 destinations.forEach(destination => {
                     const mancaInput = document.getElementById(`manca_${destination.id}`);
@@ -1168,6 +1263,11 @@
         }
 
         async function saveAllData() {
+            if (!isAdmin) {
+                alert('Hanya admin yang dapat menyimpan data!');
+                return;
+            }
+            
             if(!currentMonth || !currentYear) {
                 alert('Pilih bulan dan tahun terlebih dahulu!');
                 return;
@@ -1409,7 +1509,6 @@
             document.getElementById('loader').style.display = s ? 'block' : 'none'; 
         }
 
-        // Initialize login screen with default role
         document.addEventListener('DOMContentLoaded', function() {
             setLoginRole('public');
             
