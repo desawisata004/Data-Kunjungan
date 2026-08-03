@@ -81,7 +81,8 @@
         .filter-grid select { margin: 0; }
 
         .hidden { display: none !important; }
-        .admin-only { display: none; }
+        .admin-only { display: none !important; }
+        .admin-only.show { display: flex !important; }
         .tab-pane { display: none; }
         .tab-active { display: block; }
         #loader { position: fixed; top: 0; left: 0; width: 100%; height: 5px; background: var(--accent); z-index: 11000; display: none; }
@@ -147,6 +148,24 @@
         .status-dot.paused { background: #f59e0b; }
         .status-dot.warning { background: #f59e0b; animation: blink 1s infinite; }
 
+        /* Login Mode Indicator */
+        .login-mode-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.65rem;
+            font-weight: 700;
+            margin-left: 10px;
+        }
+        .login-mode-badge.admin {
+            background: #10b981;
+            color: white;
+        }
+        .login-mode-badge.public {
+            background: #94a3b8;
+            color: white;
+        }
+
         @keyframes blink {
             0%, 100% { opacity: 1; }
             50% { opacity: 0.3; }
@@ -172,6 +191,39 @@
             color: #78350f;
             font-size: 0.85rem;
         }
+
+        /* Admin Action Buttons in Table */
+        .admin-action-btn {
+            background: #f1f5f9;
+            border: none;
+            padding: 4px 10px;
+            border-radius: 8px;
+            font-size: 0.65rem;
+            font-weight: 700;
+            cursor: pointer;
+            color: #64748b;
+            transition: 0.3s;
+        }
+        .admin-action-btn:hover {
+            background: #e2e8f0;
+        }
+        .admin-action-btn.danger {
+            color: #dc2626;
+        }
+        .admin-action-btn.danger:hover {
+            background: #fee2e2;
+        }
+
+        /* Public View Restriction */
+        .public-restricted {
+            opacity: 0.6;
+            pointer-events: none;
+            cursor: not-allowed;
+        }
+        .public-restricted::after {
+            content: " 🔒";
+            font-size: 0.7rem;
+        }
     </style>
 </head>
 <body>
@@ -190,10 +242,30 @@
                 <i class="fas fa-umbrella-beach"></i>
             </div>
             <h2 style="margin-bottom: 30px;">SIP WISATA <span style="color:var(--primary)">v13</span></h2>
-            <input type="text" id="userIn" placeholder="Username">
-            <input type="password" id="passIn" placeholder="Password">
-            <button onclick="auth('admin')" class="btn-main">LOGIN ADMIN</button>
-            <button onclick="auth('public')" style="margin-top:25px; background:none; border:none; color:var(--primary); font-weight:800; cursor:pointer;">Masuk sebagai Publik</button>
+            
+            <!-- Role Selection -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px;">
+                <button onclick="setLoginRole('admin')" id="roleAdminBtn" style="padding:12px; border-radius:15px; border:2px solid #e2e8f0; background:white; font-weight:700; cursor:pointer; transition:0.3s;">
+                    <i class="fas fa-user-shield" style="color:var(--primary);"></i><br>Admin
+                </button>
+                <button onclick="setLoginRole('public')" id="rolePublicBtn" style="padding:12px; border-radius:15px; border:2px solid #e2e8f0; background:white; font-weight:700; cursor:pointer; transition:0.3s;">
+                    <i class="fas fa-user" style="color:#94a3b8;"></i><br>Publik
+                </button>
+            </div>
+            
+            <div id="adminLoginFields">
+                <input type="text" id="userIn" placeholder="Username">
+                <input type="password" id="passIn" placeholder="Password">
+                <button onclick="auth('admin')" class="btn-main">LOGIN ADMIN</button>
+            </div>
+            
+            <button onclick="auth('public')" id="publicLoginBtn" style="margin-top:25px; background:var(--primary); color:white; padding:18px; border-radius:20px; border:none; width:100%; font-weight:800; cursor:pointer;">
+                <i class="fas fa-door-open"></i> MASUK SEBAGAI PUBLIK
+            </button>
+            
+            <p id="loginHint" style="margin-top:15px; font-size:0.75rem; color:#94a3b8;">
+                Pilih role di atas, lalu login
+            </p>
         </div>
     </div>
 
@@ -202,9 +274,16 @@
             <div style="display: flex; justify-content: space-between; align-items: center;">
                 <div>
                     <h1 style="font-size: 1.5rem; font-weight: 800; letter-spacing: -1px;">DATA KUNJUNGAN WISATA</h1>
-                    <p id="roleTag" style="font-size: 0.75rem; opacity: 0.8; font-weight: 700;">Akses Publik</p>
+                    <p id="roleTag" style="font-size: 0.75rem; opacity: 0.8; font-weight: 700;">
+                        <span id="roleDisplay">Publik</span>
+                        <span class="login-mode-badge public" id="roleBadge">PUBLIK</span>
+                    </p>
                 </div>
-                <button onclick="location.reload()" style="background:rgba(255,255,255,0.25); border:none; width: 45px; height: 45px; border-radius:15px; color:white;"><i class="fas fa-power-off"></i></button>
+                <div style="display:flex; gap:10px; align-items:center;">
+                    <button onclick="logout()" style="background:rgba(255,255,255,0.25); border:none; padding:10px 15px; border-radius:15px; color:white; font-weight:700; cursor:pointer; font-size:0.75rem;">
+                        <i class="fas fa-sign-out-alt"></i> Keluar
+                    </button>
+                </div>
             </div>
         </header>
 
@@ -281,6 +360,7 @@
                                 <th>MANCANEGARA</th>
                                 <th>NUSANTARA</th>
                                 <th style="color:var(--primary)">TOTAL</th>
+                                <th id="adminActionHeader" class="admin-only show" style="display:none;">AKSI</th>
                             </tr>
                         </thead>
                         <tbody id="tbody"></tbody>
@@ -443,6 +523,7 @@
         const sb = supabase.createClient(SB_URL, SB_KEY);
 
         let isAdmin = false;
+        let selectedRole = 'public'; // 'admin' or 'public'
         let dbData = [];
         let chart = null;
         let adminPass = localStorage.getItem('sip_pass_v13') || 'admin123';
@@ -454,6 +535,123 @@
         let keepAliveInterval = null;
         let keepAliveAttempts = 0;
         let isSupabasePaused = false;
+
+        // ============================================
+        // LOGIN SYSTEM
+        // ============================================
+
+        function setLoginRole(role) {
+            selectedRole = role;
+            
+            const adminBtn = document.getElementById('roleAdminBtn');
+            const publicBtn = document.getElementById('rolePublicBtn');
+            const adminFields = document.getElementById('adminLoginFields');
+            const publicLoginBtn = document.getElementById('publicLoginBtn');
+            const loginHint = document.getElementById('loginHint');
+            
+            // Reset styles
+            adminBtn.style.borderColor = '#e2e8f0';
+            adminBtn.style.background = 'white';
+            publicBtn.style.borderColor = '#e2e8f0';
+            publicBtn.style.background = 'white';
+            
+            if (role === 'admin') {
+                adminBtn.style.borderColor = 'var(--primary)';
+                adminBtn.style.background = '#eef2ff';
+                adminFields.style.display = 'block';
+                publicLoginBtn.style.display = 'none';
+                loginHint.textContent = 'Masukkan username dan password admin';
+                loginHint.style.color = 'var(--primary)';
+            } else {
+                publicBtn.style.borderColor = '#94a3b8';
+                publicBtn.style.background = '#f8fafc';
+                adminFields.style.display = 'none';
+                publicLoginBtn.style.display = 'block';
+                loginHint.textContent = 'Klik tombol di bawah untuk masuk sebagai publik';
+                loginHint.style.color = '#94a3b8';
+            }
+        }
+
+        function auth(mode) {
+            if (mode === 'admin') {
+                const u = document.getElementById('userIn').value;
+                const p = document.getElementById('passIn').value;
+                
+                if(u === 'admin' && p === adminPass) {
+                    isAdmin = true;
+                    document.getElementById('loginScreen').style.display = 'none';
+                    applyRoleUI('admin');
+                    init();
+                } else {
+                    alert("❌ Gagal Login! Periksa username dan password.");
+                }
+            } else if (mode === 'public') {
+                isAdmin = false;
+                document.getElementById('loginScreen').style.display = 'none';
+                applyRoleUI('public');
+                init();
+            }
+        }
+
+        function applyRoleUI(role) {
+            const isAdminMode = (role === 'admin');
+            
+            // Show/hide admin elements
+            document.querySelectorAll('.admin-only').forEach(el => {
+                if (isAdminMode) {
+                    el.classList.add('show');
+                    el.style.display = 'flex';
+                } else {
+                    el.classList.remove('show');
+                    el.style.display = 'none';
+                }
+            });
+            
+            // Show/hide admin action column in table
+            const adminHeader = document.getElementById('adminActionHeader');
+            if (adminHeader) {
+                adminHeader.style.display = isAdminMode ? 'table-cell' : 'none';
+            }
+            
+            // Update role display
+            document.getElementById('roleDisplay').textContent = isAdminMode ? 'Administrator' : 'Publik';
+            
+            const badge = document.getElementById('roleBadge');
+            if (isAdminMode) {
+                badge.className = 'login-mode-badge admin';
+                badge.textContent = 'ADMIN';
+            } else {
+                badge.className = 'login-mode-badge public';
+                badge.textContent = 'PUBLIK';
+            }
+            
+            // Show/hide PDF button
+            document.getElementById('btnPdf').style.display = isAdminMode ? 'none' : 'block';
+            
+            // Show/hide public view
+            document.getElementById('publicView').style.display = isAdminMode ? 'none' : 'block';
+            
+            // Show/hide admin view
+            const adminView = document.getElementById('adminView');
+            if (isAdminMode) {
+                adminView.classList.remove('hidden');
+            } else {
+                adminView.classList.add('hidden');
+            }
+        }
+
+        function logout() {
+            if (confirm('Yakin ingin keluar?')) {
+                isAdmin = false;
+                selectedRole = 'public';
+                document.getElementById('loginScreen').style.display = 'flex';
+                setLoginRole('public');
+                
+                // Reset login fields
+                document.getElementById('userIn').value = '';
+                document.getElementById('passIn').value = '';
+            }
+        }
 
         // ============================================
         // KEEP ALIVE SYSTEM
@@ -578,7 +776,6 @@
             
             for (let year = startYear; year <= currentYear; year++) {
                 for (let month = 1; month <= 12; month++) {
-                    // Skip future months
                     if (year === currentYear && month > new Date().getMonth() + 1) continue;
                     
                     const exists = dbData.some(item => 
@@ -609,13 +806,11 @@
                 return;
             }
             
-            // Show alert
             const alert = document.getElementById('missingDataAlert');
             alert.classList.add('show');
             document.getElementById('missingDataMessage').textContent = 
                 `${missing.length} bulan belum memiliki data kunjungan. Klik tombol di bawah untuk mengisi.`;
             
-            // Show first 12 missing months
             const displayMonths = missing.slice(0, 12);
             container.innerHTML = displayMonths.map(({ year, month }) => `
                 <button onclick="quickFillMonth(${year}, ${month})" 
@@ -630,41 +825,19 @@
         }
 
         function quickFillMonth(year, month) {
-            // Set input selector to missing month
             document.getElementById('inputMonth').value = month;
             document.getElementById('inputYear').value = year;
             
-            // Switch to input tab
             const inputTab = document.querySelector('.nav-btn:nth-child(2)');
             switchTab('tab-add', inputTab);
             
-            // Load the table
             loadInputTable();
-            
-            // Scroll to table
             document.getElementById('inputTableWrapper').scrollIntoView({ behavior: 'smooth' });
         }
 
         // ============================================
         // END MISSING DATA DETECTION
         // ============================================
-
-        function auth(mode) {
-            const u = document.getElementById('userIn').value;
-            const p = document.getElementById('passIn').value;
-            if(mode === 'admin') {
-                if(u === 'admin' && p === adminPass) {
-                    isAdmin = true;
-                    document.querySelectorAll('.admin-only').forEach(e => e.style.display = 'flex');
-                    document.getElementById('roleTag').innerText = "Administrator Mode";
-                    document.getElementById('publicView').style.display = 'none';
-                    document.getElementById('adminView').classList.remove('hidden');
-                    document.getElementById('btnPdf').style.display = 'none';
-                } else { return alert("Gagal Login!"); }
-            }
-            document.getElementById('loginScreen').style.display = 'none';
-            init();
-        }
 
         function init() {
             const now = new Date();
@@ -702,13 +875,11 @@
                     f.innerHTML += `<option value="${item.id}">${item.name}</option>`;
                     ml.innerHTML += `<div style="display:flex; justify-content:space-between; padding:15px 0; border-bottom:1px solid #f1f5f9; align-items:center;">
                         <b style="font-size:0.9rem;">${item.name}</b>
-                        <button onclick="delDest(${item.id})" style="background:#fff1f2; color:var(--secondary); border:none; padding:8px 12px; border-radius:12px;"><i class="fas fa-trash"></i></button>
+                        ${isAdmin ? `<button onclick="delDest(${item.id})" style="background:#fff1f2; color:var(--secondary); border:none; padding:8px 12px; border-radius:12px;"><i class="fas fa-trash"></i></button>` : ''}
                     </div>`;
                 });
                 
                 runFilter();
-                
-                // Detect missing months after data loaded
                 renderMissingMonths();
                 
                 if(document.getElementById('tab-add').classList.contains('tab-active')) {
@@ -763,17 +934,27 @@
             filtered.forEach(i => {
                 const totalItem = (i.natural_count || 0) + (i.manmade_count || 0);
                 total += totalItem;
+                
+                let actionCell = '';
+                if (isAdmin) {
+                    actionCell = `<td><button onclick="delLog(${i.id})" class="admin-action-btn danger"><i class="fas fa-trash"></i> Hapus</button></td>`;
+                }
+                
                 tb.innerHTML += `<tr>
                     <td style="color:#64748b">${months[i.month-1]?.substr(0,3) || 'N/A'} ${i.year}</td>
                     <td>${i.destinations?.name || 'Tidak diketahui'}</td>
                     <td>${i.natural_count || 0}</td>
                     <td>${i.manmade_count || 0}</td>
                     <td style="color:var(--primary)">${totalItem}</td>
+                    ${actionCell}
                 </tr>`;
-                av.innerHTML += `<div class="admin-card">
-                    <div><b>${i.destinations?.name || 'Tidak diketahui'}</b><p style="font-size:0.75rem; color:#64748b;">${months[i.month-1] || 'N/A'} ${i.year}</p></div>
-                    <div style="text-align:right"><b>${totalItem}</b><br><span onclick="delLog(${i.id})" style="color:var(--secondary); font-size:0.7rem; font-weight:800; cursor:pointer;">HAPUS</span></div>
-                </div>`;
+                
+                if (isAdmin) {
+                    av.innerHTML += `<div class="admin-card">
+                        <div><b>${i.destinations?.name || 'Tidak diketahui'}</b><p style="font-size:0.75rem; color:#64748b;">${months[i.month-1] || 'N/A'} ${i.year}</p></div>
+                        <div style="text-align:right"><b>${totalItem}</b><br><span onclick="delLog(${i.id})" style="color:var(--secondary); font-size:0.7rem; font-weight:800; cursor:pointer;">HAPUS</span></div>
+                    </div>`;
+                }
             });
             
             document.getElementById('totalVisit').innerText = total.toLocaleString();
@@ -1043,7 +1224,6 @@
                 document.getElementById('dataStatus').innerText = 'Data Tersedia';
                 document.getElementById('dataStatus').style.background = '#fbbf24';
                 
-                // Re-render missing months
                 renderMissingMonths();
                 
             } catch(error) {
@@ -1132,6 +1312,10 @@
         }
 
         async function deleteActivity(id) {
+            if (!isAdmin) {
+                alert('Hanya admin yang dapat menghapus aktivitas!');
+                return;
+            }
             if (!confirm('Hapus aktivitas ini?')) return;
             
             showLoad(true);
@@ -1147,6 +1331,10 @@
         }
 
         function updatePass() {
+            if (!isAdmin) {
+                alert('Hanya admin yang dapat mengganti password!');
+                return;
+            }
             const op = document.getElementById('oldP').value;
             const np = document.getElementById('newP').value;
             if(op === adminPass && np) {
@@ -1180,6 +1368,10 @@
         }
 
         async function delLog(id) { 
+            if (!isAdmin) {
+                alert('Hanya admin yang dapat menghapus data!');
+                return;
+            }
             if(confirm('Apakah Anda yakin ingin menghapus data ini?')) { 
                 await sb.from('visitor_logs').delete().eq('id', id); 
                 fetchData(); 
@@ -1187,6 +1379,10 @@
         }
         
         async function delDest(id) { 
+            if (!isAdmin) {
+                alert('Hanya admin yang dapat menghapus lokasi!');
+                return;
+            }
             if(confirm('Hapus Lokasi? Data kunjungan di lokasi ini juga akan dihapus.')) { 
                 await sb.from('visitor_logs').delete().eq('destination_id', id);
                 await sb.from('destinations').delete().eq('id', id); 
@@ -1195,6 +1391,10 @@
         }
         
         async function addDest() { 
+            if (!isAdmin) {
+                alert('Hanya admin yang dapat menambah lokasi!');
+                return;
+            }
             const n = document.getElementById('newD').value.trim(); 
             if(n) { 
                 await sb.from('destinations').insert({name: n}); 
@@ -1209,7 +1409,10 @@
             document.getElementById('loader').style.display = s ? 'block' : 'none'; 
         }
 
+        // Initialize login screen with default role
         document.addEventListener('DOMContentLoaded', function() {
+            setLoginRole('public');
+            
             const inputMonth = document.getElementById('inputMonth');
             const inputYear = document.getElementById('inputYear');
             const now = new Date();
